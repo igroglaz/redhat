@@ -52,9 +52,9 @@ void Improve(CItem& item, ServerIDType server_id) {
         case NIVAL:
         case MEDIUM:
         case HARD:
-        case NIGHTMARE:
             delta = 2;
             break;
+        case NIGHTMARE:
         case QUEST_T1:
         case QUEST_T2:
         case QUEST_T3:
