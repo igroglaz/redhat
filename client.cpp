@@ -1529,10 +1529,27 @@ bool CL_EnterServer(Client* conn, Packet& pack)
         *(uint8_t*)(data + 4) = static_cast<uint8_t>(p_nickname.length());
         // Regular heroes (not _, !, @) got ez start
         bool is_regular = (p_nickname[0] != '_' && p_nickname[0] != '!' && p_nickname[0] != '@');
-        *(uint8_t*)(data + 5) = is_regular ? 10 : 1; // body
-        *(uint8_t*)(data + 6) = 1;                   // reaction
-        *(uint8_t*)(data + 7) = 1;                   // mind
-        *(uint8_t*)(data + 8) = 1;                   // spirit
+        bool is_mage = (p_picture & sex::wizard) != 0;
+
+        // Start stats: body / reaction / mind / spirit
+        // regular warrior: 14 5 1 1, regular mage: 14 1 1 5, special (_ ! @): 1 1 1 1
+        uint8_t body     = 1;
+        uint8_t reaction = 1;
+        uint8_t mind     = 1;
+        uint8_t spirit   = 1;
+
+        if (is_regular) {
+            body = 14;
+            if (is_mage)
+                spirit = 5;
+            else
+                reaction = 5;
+        }
+
+        *(uint8_t*)(data + 5) = body;
+        *(uint8_t*)(data + 6) = reaction;
+        *(uint8_t*)(data + 7) = mind;
+        *(uint8_t*)(data + 8) = spirit;
         *(uint8_t*)(data + 9) = p_base;
         *(uint8_t*)(data + 10) = p_picture;
         *(uint8_t*)(data + 11) = p_sex;
