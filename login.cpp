@@ -680,6 +680,19 @@ int AllowFemale(const std::string& login) {
     return -1;
 }
 
+// Highest Discord role of an account as a number, -1 if none. Roles come from `logins`.`discordRole`
+// (comma-separated, e.g. "Knight,Guard")
+static int DiscordRoleNumber(const std::string& roles) {
+    static const char* const ladder[] = {"Guard", "Knight", "Lord", "Magister", "Great Mage", "Keeper", "Maiar", "Demiurg", "Eternity"};
+    int number = -1;
+    for (int i = 0; i < 9; ++i) {
+        if (("," + roles + ",").find(std::string(",") + ladder[i] + ",") != std::string::npos) {
+            number = i;
+        }
+    }
+    return number;
+}
+
 bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2, unsigned long size, char* data, std::string nickname, ServerIDType srvid)
 {
     //Printf("Login_SetCharacter()\n");
@@ -693,7 +706,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         SQL_Lock(); // Lock SQL to prevent concurrent access
 
         // Query to check if login exists
-        std::string query_checklgn = Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
+        std::string query_checklgn = Format("SELECT `id`, COALESCE(`discordRole`, '') AS `discordRole` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", login.c_str());
         if(SQL_Query(query_checklgn.c_str()) != 0) // Execute query
         {
             SQL_Unlock(); // Unlock SQL if query fails
@@ -721,6 +734,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
         MYSQL_ROW row = SQL_FetchRow(result);
         // Get login id from row
         int login_id = SQL_FetchInt(row, result, "id");
+        const int discord_role = DiscordRoleNumber(SQL_FetchString(row, result, "discordRole"));
         SQL_FreeResult(result); // Free result memory
 
         // Check if login id is valid
@@ -988,7 +1002,7 @@ bool Login_SetCharacter(std::string login, unsigned long id1, unsigned long id2,
             // create FLAG is false - update an existing character
             else
             {
-                auto update_result = UpdateCharacter(chr, srvid, shelf::StoreOnShelf, true);
+                auto update_result = UpdateCharacter(chr, srvid, shelf::StoreOnShelf, true, discord_role);
                 update_character::SaveTreasurePoints(chr.ID, srvid, update_result.points);
 
                 // Query to update character with new attributes
@@ -1737,7 +1751,7 @@ bool Login_LogAuthentication(std::string login, std::string ip, std::string uuid
  *      chr: the character. Will be updated inplace.
  *      srvid: the ID of a server the character was on. For example: 2 means the character was at #2 (so, 15 <= reaction <= 20).
  */
-UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics) {
+UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf::StoreOnShelfFunction store_on_shelf, bool emboss_relics, int discord_role) {
     UpdateCharacterResult result{.ascended = false, .reclassed = false, .points = 0};
 
     const std::string chr_full_name = chr.GetFullName();
@@ -1769,8 +1783,8 @@ UpdateCharacterResult UpdateCharacter(CCharacter& chr, ServerIDType srvid, shelf
     if (reborn) {
         if (srvid == EASY) {
             Printf(LOG_Info, "[update] character '%s' does reborn from EASY, gets new face\n", full_name);
-            // Male characters become zombies on first reborn (except Ironman, Pure and Legend)
-            if (!chr.IsFemale() && chr.Nick[0] != '@' && chr.Nick[0] != '!' && chr.Nick[0] != '_') {
+            // Male characters become zombies on first reborn (except Ironman, Pure, Legend and Discord roles Guard and higher)
+            if (!chr.IsFemale() && chr.Nick[0] != '@' && chr.Nick[0] != '!' && chr.Nick[0] != '_' && discord_role < 0) {
                 chr.Picture = 64;
             }
 
